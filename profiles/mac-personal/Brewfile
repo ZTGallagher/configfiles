@@ -1,70 +1,73 @@
-# Taps
-tap "charmbracelet/tap"
-tap "infisical/get-cli"
+# Brewfile for mac-personal. `./sync.sh restore` installs all of this;
+# `./sync.sh scan` / `backup` flag anything installed that isn't listed here.
+# Comments are for future me: why it's here, when it isn't obvious.
 
-# Infra utils
-brew "kubernetes-cli"
-brew "opentofu"
+# Third-party taps. restore trusts exactly these (Homebrew refuses untrusted taps).
+tap "charmbracelet/tap"   # for freeze
+tap "infisical/get-cli"   # for infisical
+
+# Infra / homelab
+brew "kubernetes-cli"     # kubectl
+brew "opentofu"           # open-source Terraform fork (`tofu`)
 brew "awscli"
-brew "k9s"
+brew "k9s"                # terminal UI for Kubernetes clusters
 brew "helm"
-brew "k3d"
-brew "dive"
-brew "infisical/get-cli/infisical"
+brew "k3d"                # throwaway k3s Kubernetes clusters inside Docker
+brew "dive"               # explore Docker image layers, find what bloats an image
+brew "infisical/get-cli/infisical" # secrets manager CLI: pull env vars/secrets into a shell or app
 brew "docker-buildx"
 brew "docker-compose"
 
-# Coding utils
+# Coding
 brew "go"
-brew "go-task"
-brew "git"
+brew "go-task"            # `task`: runs Taskfile.yml, a friendlier make
+brew "git"                # newer than Apple's git
 brew "gh"
 brew "node"
 brew "python@3.13"
 brew "neovim"
 brew "jq"
-brew "yq"
+brew "yq"                 # jq for YAML (k8s manifests, compose files)
 brew "rust"
-brew "pipx"
-brew "uv"
-brew "tree-sitter"
-brew "tree-sitter-cli"
-brew "fd"
-brew "lazygit"
+brew "pipx"               # install Python CLI tools in their own isolated envs
+brew "uv"                 # fast Python package/project manager (pip + venv replacement)
+brew "tree-sitter"        # parsing library Neovim uses for syntax highlighting
+brew "tree-sitter-cli"    # lets nvim-treesitter build language parsers
+brew "fd"                 # fast, friendly `find`; Neovim's Telescope uses it
+brew "lazygit"            # terminal UI for git (staging hunks, rebases)
 
-# Shell utils
-brew "oh-my-posh"
-brew "starship"
-brew "tldr"
-brew "zoxide"
-brew "direnv"
-brew "thefuck"
-brew "eza"
-brew "ripgrep"
-brew "duf"
-brew "gdu"
-brew "bat"
-brew "fzf"
-brew "glow"
+# Shell
+brew "oh-my-posh"         # alternative prompt, see SHELLS.md (starship is the default)
+brew "starship"           # the prompt
+brew "tldr"               # short example-first man pages: `tldr tar`
+brew "zoxide"             # smarter cd that remembers dirs; `cd` is aliased to it
+brew "direnv"             # per-folder env vars; configfiles' .envrc pins the GitHub key/account
+brew "thefuck"            # type `fuck` to fix the last mistyped command
+brew "eza"                # modern ls with icons and git status; `ls` is aliased to it
+brew "ripgrep"            # `rg`, fast grep; Neovim's Telescope uses it
+brew "duf"                # readable disk free (`df`) per drive
+brew "gdu"                # interactive disk usage explorer; installed as `gdu-go`
+brew "bat"                # cat with syntax highlighting
+brew "fzf"                # fuzzy finder; Ctrl+R history search, Ctrl+T file picker
+brew "glow"               # render Markdown nicely in the terminal
 brew "tree"
-brew "watch"
-brew "gawk"
-brew "dos2unix"
-brew "btop"
+brew "watch"              # rerun a command every N seconds: `watch kubectl get pods`
+brew "gawk"               # GNU awk, for scripts that need its extensions
+brew "dos2unix"           # fix Windows line endings (CRLF) in files
+brew "btop"               # pretty system monitor (CPU, memory, processes)
 
-# ZSH customization
-# Prompt/plugin alternatives to try — see SHELLS.md
-brew "powerlevel10k"
-brew "antidote"
-brew "zsh-autosuggestions"
-brew "zsh-syntax-highlighting"
+# zsh: prompt/plugin alternatives to try (see SHELLS.md), then the plugins in use
+brew "powerlevel10k"      # alternative prompt: ZSH_PROMPT=p10k in ~/.config/zsh/local.zsh
+brew "antidote"           # zsh plugin manager (the Linux profile uses it)
+brew "zsh-autosuggestions"     # grey suggestion from history as you type
+brew "zsh-syntax-highlighting" # colors commands green/red as you type
 
-# Taps
-## Charm
-brew "charmbracelet/tap/freeze"
+brew "charmbracelet/tap/freeze" # make images of code/terminal output for sharing
 
-# Install cask utils
-cask "font-hack-nerd-font"
+# Apps (casks)
+cask "font-hack-nerd-font" # icon font WezTerm, eza and the prompt need
 cask "gcloud-cli"
-cask "neovide-app"
+cask "neovide-app"         # GUI window for Neovim (uses the same config)
 cask "wezterm"
+cask "docker-desktop"      # Docker engine + GUI; OrbStack also provides docker, pick one
+cask "oka-unarchiver"      # opens RAR, 7z and other archives macOS can't
