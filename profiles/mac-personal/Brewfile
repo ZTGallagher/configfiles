@@ -69,5 +69,5 @@ cask "font-hack-nerd-font" # icon font WezTerm, eza and the prompt need
 cask "gcloud-cli"
 cask "neovide-app"         # GUI window for Neovim (uses the same config)
 cask "wezterm"
-cask "docker-desktop"      # Docker engine + GUI; OrbStack also provides docker, pick one
+cask "docker-desktop"      # Docker engine + GUI (chose it over OrbStack: free for small-business use)
 cask "oka-unarchiver"      # opens RAR, 7z and other archives macOS can't

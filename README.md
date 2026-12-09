@@ -21,7 +21,7 @@ profiles/<name>/
 Profiles today:
 
 - **mac-personal** — MacBook Pro (M3 Max). WezTerm, Karabiner (Kinesis
-  Adv360 Pro + Logitech M720), OrbStack, homelab tooling.
+  Adv360 Pro + Logitech M720), Docker Desktop, homelab tooling.
 - **linux-personal** — the Linux box. zsh with antidote + powerlevel10k,
   fish, WezTerm. Not yet re-tested since the move to profiles.
 

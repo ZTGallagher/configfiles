@@ -4,8 +4,5 @@
 # Homebrew: PATH, MANPATH, etc.
 eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# OrbStack: docker/orb CLI tools and integration.
-source ~/.orbstack/shell/init.zsh 2>/dev/null || :
-
-# Docker Desktop CLI tools, if Docker Desktop is installed instead.
+# Docker Desktop CLI tools.
 [[ -d "$HOME/.docker/bin" ]] && path+=("$HOME/.docker/bin")

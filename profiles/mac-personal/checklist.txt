@@ -34,7 +34,7 @@
     nix; needs sudo).
  8. Node: `nvm install --lts` in a new terminal.
  9. Neovim: open nvim once so lazy.nvim installs plugins.
-10. OrbStack (or Docker Desktop): launch and sign in.
+10. Docker Desktop: launch it once and sign in.
 11. Optional drift cron (see README): add with 'crontab -e'.
 12. Open a new terminal so ~/.zshenv and ~/.config/zsh/ load.
 ============================================================
