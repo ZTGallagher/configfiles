@@ -482,6 +482,7 @@ cron_run() {
   # For crontab use: quiet on success, macOS notification + log on drift.
   # cron's PATH lacks Homebrew, so wire it up first.
   if [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
+  export PATH="$PATH:/usr/local/bin:$HOME/.local/bin"  # devbox, uv tools
   log="$HOME/.local/state/configfiles-check.log"
   mkdir -p "$(dirname "$log")"
   # Warnings count too: a new package or config left out of the repo is
