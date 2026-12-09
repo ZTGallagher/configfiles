@@ -58,6 +58,7 @@ compinit -i
 (( $+commands[fzf] ))     && eval "$(fzf --zsh)"
 (( $+commands[zoxide] ))  && eval "$(zoxide init zsh)" && alias cd="z"
 (( $+commands[thefuck] )) && eval "$(thefuck --alias)"
+(( $+commands[direnv] )) && eval "$(direnv hook zsh)"
 export BAT_THEME=Dracula
 if (( $+commands[eza] )); then
   alias ls="eza --color=always --icons=auto --git"
