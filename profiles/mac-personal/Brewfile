@@ -1,7 +1,7 @@
 # Taps
 tap "charmbracelet/tap"
 tap "hashicorp/tap"
-tap "jandedobbeleer/oh-my-posh"
+tap "infisical/get-cli"
 
 # Infra utils
 brew "kubectl"
@@ -11,12 +11,17 @@ brew "k9s"
 brew "helm"
 brew "k3d"
 brew "dive"
+brew "infisical/get-cli/infisical"
 brew "docker-buildx"
 brew "docker-compose"
 
 # Coding utils
 brew "go"
 brew "go-task"
+brew "git"
+brew "gh"
+brew "node"
+brew "python@3.13"
 brew "neovim"
 brew "jq"
 brew "yq"
@@ -29,8 +34,9 @@ brew "fd"
 brew "lazygit"
 
 # Shell utils
-brew "jandedobbeleer/oh-my-posh/oh-my-posh"
+brew "oh-my-posh"
 brew "starship"
+brew "tldr"
 brew "zoxide"
 brew "thefuck"
 brew "eza"
@@ -47,6 +53,9 @@ brew "dos2unix"
 brew "btop"
 
 # ZSH customization
+# Prompt/plugin alternatives to try — see SHELLS.md
+brew "powerlevel10k"
+brew "antidote"
 brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 
@@ -58,4 +67,4 @@ brew "charmbracelet/tap/freeze"
 cask "font-hack-nerd-font"
 cask "gcloud-cli"
 cask "neovide-app"
-cask "wezterm@nightly"
+cask "wezterm"

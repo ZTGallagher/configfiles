@@ -1,0 +1,42 @@
+============================================================
+ Restore complete (mac-personal). Manual follow-ups:
+============================================================
+ 1. Git identity — create ~/.config/git/local (never tracked):
+      [user]
+          name = Zachary Gallagher
+          email = <personal email>
+ 2. SSH keys — generate or copy back your personal key(s):
+      ssh-keygen -t ed25519
+    and add the .pub to GitHub. ~/.ssh/config's 'gitpersonal'
+    host expects ~/.ssh/id_ed25519_personal; point it at the
+    right key or drop it if unused. Accept host fingerprints on
+    first pull.
+ 3. Hostname (optional):
+      sudo scutil --set ComputerName  "<name>"
+      sudo scutil --set HostName      "<name>"
+      sudo scutil --set LocalHostName "<name>"
+ 4. Karabiner-Elements: launch it once and allow the driver
+    (System Settings > General > Login Items & Extensions >
+    Driver Extensions) and Input Monitoring for karabiner_grabber
+    and karabiner_observer. The config only changes these devices:
+      - Kinesis Adv360 Pro (USB and Bluetooth). The built-in
+        keyboard is left alone. Kinesis Bluetooth profiles:
+        Mod + 1..5 (profile 1 = Linux box, 2 = this Mac).
+      - Logitech M720 over Bluetooth, and its USB receiver, so
+        Ctrl+Click becomes Cmd+Click (open in new tab).
+    New mouse/keyboard? Karabiner-Elements > Devices > turn on
+    "Modify events" for it, then './sync.sh backup'.
+ 5. Mouse: System Settings > Mouse > Tracking speed. For faster
+    than the slider allows:
+      defaults write -g com.apple.mouse.scaling 5   (then log out)
+    Prefer Bluetooth over the Logitech USB receiver: the receiver
+    lags when plugged into the USB-C/HDMI hub.
+ 6. Homelab auth: aws configure / gcloud auth login / infisical login.
+ 7. Devbox/nix: run `devbox global list` once (first run installs
+    nix; needs sudo).
+ 8. Node: `nvm install --lts` in a new terminal.
+ 9. Neovim: open nvim once so lazy.nvim installs plugins.
+10. OrbStack (or Docker Desktop): launch and sign in.
+11. Optional drift cron (see README): add with 'crontab -e'.
+12. Open a new terminal so ~/.zshenv and ~/.config/zsh/ load.
+============================================================

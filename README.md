@@ -1,77 +1,93 @@
 # configfiles
 
-Config backup/restore for the work Mac (with basic Linux support for the
-personal machine). One script, three modes.
+Config backup/restore for my machines. One script, one folder per machine
+("profile"), and a shared base every machine gets.
 
-## Fresh Mac — full restore
+## Layout
 
-1. Clone (the first `git` run prompts the Xcode Command Line Tools install —
-   accept it, then rerun):
+```
+common/home/                 files every machine gets (paths mirror $HOME)
+  .zshenv                    sets XDG dirs + ZDOTDIR=~/.config/zsh
+  .config/zsh/.zshrc         zsh: aliases, tools, prompt switch (SHELLS.md)
+  .config/git/config         shared git settings; identity in ~/.config/git/local
+  .config/nvim/init.lua
+profiles/<name>/
+  home/                      machine-specific files; same path as a common
+                             file = replaces it on that machine
+  Brewfile                   packages for this machine (macOS)
+  checklist.txt              manual follow-ups printed after restore
+```
+
+Profiles today:
+
+- **mac-personal** — MacBook Pro (M3 Max). WezTerm, Karabiner (Kinesis
+  Adv360 Pro + Logitech M720), OrbStack, homelab tooling.
+- **linux-personal** — the Linux box. zsh with antidote + powerlevel10k,
+  fish, WezTerm. Not yet re-tested since the move to profiles.
+
+Each machine records its profile in `~/.config/configfiles/profile`.
+
+## Fresh machine — full restore
+
+1. Clone (on a Mac the first `git` run prompts the Xcode Command Line Tools
+   install — accept it, then rerun):
 
    ```sh
-   git clone https://github.com/ZTGallagher/configfiles.git ~/code/configfiles
+   git clone https://github.com/ztgallagher/configfiles.git ~/code/configfiles
    ```
 
-2. Restore (installs Homebrew, places configs, `brew bundle`, devbox, nvm):
+2. Pick the profile, then restore (on macOS this also installs Homebrew,
+   runs `brew bundle`, devbox, nvm):
 
    ```sh
-   cd ~/code/configfiles && ./sync.sh restore
+   cd ~/code/configfiles
+   ./sync.sh profile mac-personal
+   ./sync.sh restore
    ```
 
-3. Do the manual follow-ups the script prints at the end (SSH keys, hostname,
-   Karabiner permissions, cloud auth, etc.).
+3. Do the follow-ups it prints (from `profiles/<name>/checklist.txt`).
 
 ## Day to day
 
-- `./sync.sh backup` — copy live configs into the repo; then review, commit, push.
+- `./sync.sh backup` — copy this machine's live configs into the repo; then
+  review, commit, push. A file that comes from `common/` updates `common/`
+  (every machine). To make a change for this machine only, first copy that
+  file into `profiles/<name>/home/` at the same path.
   Refuses to copy anything matching a secret pattern (this repo is public).
 - `./sync.sh check` — verify live files match the repo, everything is pushed,
   required tools exist, no tracked file contains a secret, and zsh starts
-  clean. If it says ALL GOOD, a restore from this repo reproduces the setup.
+  clean. If it says ALL GOOD, a restore reproduces this machine.
 - `./sync.sh scan` — list untracked ~/.config entries and brew packages
-  missing from the brewfile, so new tools get triaged instead of forgotten.
+  missing from the profile's Brewfile.
 - `./sync.sh undo` — roll back the last restore (snapshots are kept in
-  `~/.config-backup-<timestamp>/`; `undo list` shows them). Undo stashes what
-  it replaces, so it is always reversible.
+  `~/.config-backup-<timestamp>/`; `undo list` shows them).
+- To track a new file: put a copy under `common/home/` or
+  `profiles/<name>/home/` at its path relative to `$HOME`.
 - Optional drift watch — add to `crontab -e`:
 
   ```
   0 10 * * 1  $HOME/code/configfiles/sync.sh cron
   ```
 
-  Silent when all good; macOS notification + a line in
-  `~/.local/state/configfiles-check.log` when drift is found.
-
 ## What is NOT covered
 
 - SSH keys and any credentials (regenerate + re-add per the checklist)
-- Git identity — `~/.gitconfig.local` per machine (checklist has the snippets)
-- macOS system settings, app sign-ins, browser profiles
+- Git identity — `~/.config/git/local` per machine (checklist has the snippet)
+- macOS system settings (the checklist notes the ones I've changed by hand),
+  app sign-ins, browser profiles
 - Cloned repos under `~/code` — reclone what you need
-- Neovim plugin versions (`lazy-lock.json` is gitignored; lazy.nvim resolves
-  fresh on first launch)
+- Neovim plugin versions (`lazy-lock.json` is gitignored)
+- A starship config: none is tracked yet, so starship uses its defaults.
 
 ## TODO / Someday
 
-- **CI on this repo** — GitHub Action running `shellcheck sync.sh`,
-  `bash -n sync.sh`, and a brewfile syntax check, so the restore tooling
-  itself can't rot unnoticed.
-- **True fresh-machine test** — script a [tart](https://tart.run) macOS VM:
-  boot, clone this repo, `./sync.sh restore`, then `./sync.sh check` inside
-  it. The only way to exercise the Homebrew/Xcode-CLT bootstrap paths.
-- **macOS defaults probe** — a curated script checking the well-known
-  preference keys (key repeat, Finder, Dock, screenshots, symbolichotkeys)
-  against stock values and reporting what's been changed; the replayable
-  `defaults write` file gets authored from that. There is no reliable way to
-  diff *all* settings against factory state — best moment to build this is
-  right after a reformat, when a true baseline briefly exists.
-- **chezmoi** — the graduation path if this script grows too many features.
-  Why: templates would replace both the mac/linux zshrc fork and the
-  `~/.gitconfig.local` split with one file and `{{ if eq .chezmoi.os }}`
-  blocks; built-in `age` encryption would allow tracking private configs
-  (ssh hosts, kafkactl) in this same repo; `chezmoi diff`/`apply`/`update`
-  are polished versions of backup/restore/check; per-machine facts live in
-  `~/.config/chezmoi/chezmoi.toml`. How: the repo layout maps ~1:1
-  (`chezmoi init --apply <repo url>` becomes the whole restore path), and
-  sync.sh would shrink to just the brew/devbox/nvm bootstrap. Cost: a
-  templating DSL and a manual, versus ~400 lines of bash you own outright.
+- **Adding a profile** — today it's "copy a profile folder and edit". A
+  `./sync.sh new-profile <name>` helper could scaffold it.
+- **Linux Brewfile** — linux-personal has no package list yet.
+- **CI on this repo** — GitHub Action running `shellcheck sync.sh` and
+  `bash -n sync.sh`, so the restore tooling can't rot unnoticed.
+- **macOS defaults probe** — script the hand-changed settings (mouse
+  scaling, key repeat, Finder, Dock) as replayable `defaults write`s.
+- **chezmoi** — the graduation path if this script grows too many features:
+  templates replace per-profile copies, built-in `age` encryption could track
+  private configs, `chezmoi diff/apply` replace backup/restore.

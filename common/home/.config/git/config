@@ -1,6 +1,6 @@
-# Shared git config — machine-specific identity lives in ~/.gitconfig.local
-# (created per machine, never tracked; see the restore checklist for the
-# work/personal snippets).
+# Shared git config (~/.config/git/config). Identity and anything else
+# machine-specific lives in ~/.config/git/local — never tracked; the
+# profile's checklist.txt has the snippet to create it.
 
 [push]
 	default = simple
@@ -19,4 +19,4 @@
 [pull]
 	rebase = true
 [include]
-	path = ~/.gitconfig.local
+	path = ~/.config/git/local

@@ -1,40 +1,76 @@
 #!/usr/bin/env bash
 # sync.sh — two-way sync between this repo and the live machine (macOS + Linux).
 #
+#   ./sync.sh profile <name>  Pick this machine's profile (once per machine).
 #   ./sync.sh backup   Copy live config files INTO the repo (then review, commit, push).
 #   ./sync.sh restore  Set up a fresh machine: place all configs; on macOS also
-#                      install Homebrew, brew bundle, devbox, nvm. Prints manual
-#                      follow-ups at the end.
+#                      install Homebrew, brew bundle, devbox, nvm. Prints the
+#                      profile's manual follow-ups at the end.
+#
+# Layout: common/home/ holds files every machine gets; profiles/<name>/home/
+# holds machine-specific files. Paths under home/ mirror $HOME. A profile file
+# with the same path as a common file replaces it on that machine.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS="$(uname -s)"
 
-# "<repo-relative path>:<home-relative path>" — shared by both OSes
-MAPPINGS=(
-  "git/config:.gitconfig"
-  "git/ignore:.config/git/ignore"
-  "nvim/init.lua:.config/nvim/init.lua"
-  "starship/starship.toml:.config/starship/starship.toml"
-)
+PROFILE_FILE="$HOME/.config/configfiles/profile"
+ACTIVE_PROFILE=""
+BREWFILE=""
+# "<repo-relative path>:<home-relative path>" for the active profile —
+# filled in by load_profile.
+MAPPINGS=()
 
-if [[ "$OS" == "Darwin" ]]; then
-  MAPPINGS+=(
-    "zsh/zshrc:.zshrc"
-    "zsh/zprofile:.zprofile"
-    "wezterm/macos/wezterm.lua:.config/wezterm/wezterm.lua"
-    "karabiner/karabiner.json:.config/karabiner/karabiner.json"
-    "ssh/config:.ssh/config"
-    "brewfile/brewfile:brewfile"
-  )
-else
-  MAPPINGS+=(
-    "zsh/.zshrc_for_linux:.zshrc"
-    "wezterm/linux/wezterm.lua:.config/wezterm/wezterm.lua"
-    "fish/config.fish:.config/fish/config.fish"
-    "fish/conf.d/xdg.fish:.config/fish/conf.d/xdg.fish"
-  )
-fi
+list_profiles() {
+  for d in "$REPO_DIR"/profiles/*/; do basename "$d"; done
+}
+
+# Print a mapping for every file in common/home and profiles/<p>/home;
+# when both have the same path, the profile's copy wins.
+compute_mappings() {
+  local p_home="$REPO_DIR/profiles/$ACTIVE_PROFILE/home" rel
+  if [[ -d "$p_home" ]]; then
+    (cd "$p_home" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
+      echo "profiles/$ACTIVE_PROFILE/home/$rel:$rel"
+    done
+  fi
+  (cd "$REPO_DIR/common/home" && find . -type f | sed 's|^\./||') | while IFS= read -r rel; do
+    [[ -f "$p_home/$rel" ]] || echo "common/home/$rel:$rel"
+  done
+}
+
+load_profile() {
+  if [[ -f "$PROFILE_FILE" ]]; then ACTIVE_PROFILE="$(tr -d '[:space:]' < "$PROFILE_FILE")"; fi
+  if [[ -z "$ACTIVE_PROFILE" ]]; then
+    echo "No profile set for this machine. Pick one with './sync.sh profile <name>':" >&2
+    list_profiles | sed 's/^/  /' >&2
+    exit 1
+  fi
+  if [[ ! -d "$REPO_DIR/profiles/$ACTIVE_PROFILE" ]]; then
+    echo "Profile '$ACTIVE_PROFILE' (from $PROFILE_FILE) is not in profiles/. Available:" >&2
+    list_profiles | sed 's/^/  /' >&2
+    exit 1
+  fi
+  BREWFILE="$REPO_DIR/profiles/$ACTIVE_PROFILE/Brewfile"
+  MAPPINGS=()
+  while IFS= read -r line; do MAPPINGS+=("$line"); done < <(compute_mappings | sort -t: -k2)
+}
+
+set_profile() {
+  name="${1:-}"
+  if [[ -z "$name" ]]; then
+    if [[ -f "$PROFILE_FILE" ]]; then echo "This machine's profile: $(cat "$PROFILE_FILE")"; else echo "No profile set."; fi
+    echo "Available:"; list_profiles | sed 's/^/  /'
+    return 0
+  fi
+  if [[ ! -d "$REPO_DIR/profiles/$name" ]]; then
+    echo "No profile '$name'. Available:" >&2; list_profiles | sed 's/^/  /' >&2; exit 1
+  fi
+  mkdir -p "$(dirname "$PROFILE_FILE")"
+  echo "$name" > "$PROFILE_FILE"
+  echo "Profile set to '$name' ($PROFILE_FILE)."
+}
 
 # Top-level ~/.config entries we deliberately do NOT track (credentials,
 # caches, machine state). scan/check warn about anything in ~/.config that
@@ -46,6 +82,10 @@ UNTRACKED_OK=(
   glab-cli  # gitlab token
   homebrew  # brew's own state
   gtk-3.0   # auto-generated
+  gh        # gh auth token lives here
+  devbox    # devbox global state
+  thefuck   # auto-generated settings
+  configfiles  # this script's own per-machine profile choice
 )
 
 # Secret detection. backup REFUSES to copy a home file matching any of
@@ -99,13 +139,13 @@ scan() {
   if [[ $SCAN_WARNINGS -eq 0 ]]; then
     echo "    [ok]    everything in ~/.config is tracked or intentionally ignored"
   else
-    echo "    For each: track it (add a line to MAPPINGS in sync.sh, then './sync.sh backup')"
+    echo "    For each: track it (copy it under common/home/ or profiles/$ACTIVE_PROFILE/home/, then './sync.sh backup')"
     echo "    or silence it (add its name to UNTRACKED_OK in sync.sh)."
   fi
 
   if [[ "$OS" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
     echo "==> Installed brew packages not in brewfile"
-    pkg_drift="$(brew bundle cleanup --file="$REPO_DIR/brewfile/brewfile" 2>/dev/null \
+    pkg_drift="$(brew bundle cleanup --file="$BREWFILE" 2>/dev/null \
       | awk '/^Would uninstall (formulae|casks):/{f=1;next} /^Would/{f=0} f' || true)"
     if [[ -z "$pkg_drift" ]]; then
       echo "    [ok]    everything installed is in the brewfile"
@@ -114,14 +154,14 @@ scan() {
         echo "    [WARN]  $pkg installed but not in brewfile"
         SCAN_WARNINGS=$((SCAN_WARNINGS+1))
       done <<< "$pkg_drift"
-      echo "    For each: add it to brewfile/brewfile, or 'brew uninstall' it."
+      echo "    For each: add it to profiles/$ACTIVE_PROFILE/Brewfile, or 'brew uninstall' it."
     fi
   fi
 }
 
 backup() {
   blocked=0
-  echo "==> Backing up live configs into $REPO_DIR ($OS)"
+  echo "==> Backing up live configs into $REPO_DIR (profile: $ACTIVE_PROFILE)"
   for m in "${MAPPINGS[@]}"; do
     repo_file="$REPO_DIR/${m%%:*}"
     home_file="$HOME/${m#*:}"
@@ -168,10 +208,21 @@ place_files() {
     fi
     mkdir -p "$(dirname "$home_file")"
     cp "$repo_file" "$home_file"
+    if [[ "${m#*:}" == .ssh/* ]]; then chmod 700 "$HOME/.ssh"; chmod 600 "$home_file"; fi
     echo "    PLACED  ~/${m#*:}"
   done
   if [[ -d "$backup_dir" ]]; then
     echo "    (overwritten originals saved in $backup_dir)"
+  fi
+}
+
+print_checklist() {
+  checklist="$REPO_DIR/profiles/$ACTIVE_PROFILE/checklist.txt"
+  echo
+  if [[ -f "$checklist" ]]; then
+    cat "$checklist"
+  else
+    echo "Restore complete. (No profiles/$ACTIVE_PROFILE/checklist.txt with manual follow-ups.)"
   fi
 }
 
@@ -186,9 +237,9 @@ restore_darwin() {
   place_files
 
   echo "==> brew bundle"
-  if ! brew bundle --file="$REPO_DIR/brewfile/brewfile"; then
+  if [[ -f "$BREWFILE" ]] && ! brew bundle --file="$BREWFILE"; then
     echo "WARNING: brew bundle had failures (see above) — fix and re-run:"
-    echo "         brew bundle --file=\"$REPO_DIR/brewfile/brewfile\""
+    echo "         brew bundle --file=\"$BREWFILE\""
   fi
 
   # devbox (installs nix on first use)
@@ -198,84 +249,28 @@ restore_darwin() {
   fi
 
   # nvm (curl installer, not brew)
-  if [[ ! -d "$HOME/.nvm" ]]; then
+  if [[ ! -s "$HOME/.nvm/nvm.sh" ]]; then
     echo "==> Installing nvm"
-    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+    # Our .zshrc exports NVM_DIR=~/.nvm and the installer refuses a NVM_DIR
+    # that doesn't exist yet. PROFILE=/dev/null: our .zshrc already loads nvm.
+    mkdir -p "$HOME/.nvm"
+    if ! curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh \
+        | NVM_DIR="$HOME/.nvm" PROFILE=/dev/null bash; then
+      echo "WARNING: nvm install failed — see above."
+    fi
   fi
 
-  cat <<'EOF'
-
-============================================================
- Restore complete. Manual follow-ups:
-============================================================
- 1. Git identity — create ~/.gitconfig.local (not tracked):
-      Work Mac:
-        [user]
-            name = Zachary Gallagher
-            email = zachary.gallagher@people.inc
-        [url "git@bitbucket.org:people-inc"]
-            insteadOf = https://bitbucket.org/people-inc
-      Personal machine: same [user] block with your personal
-      email, and no [url] section.
- 2. SSH keys:
-      ssh-keygen -t ed25519 -C "zachary.gallagher@people.inc"
-    then add ~/.ssh/id_ed25519.pub to Bitbucket (work).
-    Also create the personal key ~/.ssh/config expects:
-      ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_personal
-    and add its .pub to your personal GitHub account.
- 3. First SSH git pull/clone will ask you to trust the
-    bitbucket.org / github.com host fingerprints — verify
-    against their published fingerprints and accept.
- 4. Hostname:
-      sudo scutil --set ComputerName "<name>"
-      sudo scutil --set HostName     "<name>"
-      sudo scutil --set LocalHostName "<name>"
- 5. Karabiner: launch Karabiner-Elements once, grant the
-    driver + Input Monitoring permissions in System Settings.
- 6. Auth: gcloud auth login / vault login / aws configure.
- 7. Devbox/nix: run `devbox global list` once — first run
-    installs nix (needs sudo).
- 8. Node: `nvm install --lts` in a new shell.
- 9. Neovim: open nvim once so lazy.nvim installs plugins.
-10. Docker Desktop: launch and sign in.
-    Company-managed apps (Sublime Text, etc.): install via
-    "People Inc Self Service+" after MDM enrollment — never
-    via brew, so Jamf and brew don't fight over updates.
-11. Optional drift cron (see README): add with 'crontab -e';
-    the first notification may need approving osascript in
-    System Settings > Notifications.
-12. Open a new terminal so ~/.zprofile and ~/.zshrc load.
-============================================================
-EOF
+  print_checklist
 }
 
 restore_linux() {
   place_files
 
-  cat <<'EOF'
-
-============================================================
- Configs placed. Manual follow-ups (Linux):
-============================================================
- 1. Git identity — create ~/.gitconfig.local (not tracked):
-      [user]
-          name = Zachary Gallagher
-          email = <personal email>
- 2. Install packages with your distro's package manager
-    (no brewfile equivalent is tracked for Linux).
- 3. SSH keys:
-      ssh-keygen -t ed25519
-    then add ~/.ssh/id_ed25519.pub to GitHub; accept host
-    fingerprints on first pull.
- 4. Node: install nvm, then `nvm install --lts`.
- 5. Neovim: open nvim once so lazy.nvim installs plugins.
- 6. Open a new terminal so ~/.zshrc loads.
-============================================================
-EOF
+  print_checklist
 }
 
 restore() {
-  echo "==> Restoring configs from $REPO_DIR ($OS)"
+  echo "==> Restoring configs from $REPO_DIR (profile: $ACTIVE_PROFILE)"
   if [[ "$OS" == "Darwin" ]]; then
     restore_darwin
   else
@@ -325,10 +320,12 @@ check() {
         fails=$((fails+1))
       fi
     done
-    if [[ -d "$HOME/.nvm" ]]; then echo "    [ok]    nvm (~/.nvm)"; else echo "    [FAIL]  nvm missing"; fails=$((fails+1)); fi
+    if [[ -s "$HOME/.nvm/nvm.sh" ]]; then echo "    [ok]    nvm (~/.nvm)"; else echo "    [FAIL]  nvm missing"; fails=$((fails+1)); fi
 
     echo "==> brew bundle check (unmet may just mean outdated — 'brew bundle' fixes)"
-    if brew bundle check --file="$REPO_DIR/brewfile/brewfile" >/dev/null 2>&1; then
+    if [[ ! -f "$BREWFILE" ]]; then
+      echo "    [ok]    no Brewfile in this profile"
+    elif brew bundle check --file="$BREWFILE" >/dev/null 2>&1; then
       echo "    [ok]    brewfile satisfied"
     else
       echo "    [warn]  brewfile has unmet/outdated entries"
@@ -453,12 +450,19 @@ cron_run() {
 help() {
   cat <<EOF
 sync.sh — keep this configfiles repo and the live machine in sync.
-Detects the OS (this run: $OS) and uses the matching file mappings.
+Each machine has a profile (profiles/<name>/); this machine's choice is
+stored in ~/.config/configfiles/profile. Files in common/home/ go to every
+machine; files in profiles/<name>/home/ are machine-specific and replace a
+common file at the same path.
 
 USAGE
   ./sync.sh <command>
 
 COMMANDS
+  profile [name]
+            Show or set this machine's profile. Run once on a new machine
+            before anything else, e.g. './sync.sh profile mac-personal'.
+
   backup    Copy live config files INTO the repo, then show git status.
             Use whenever you've changed a config and want it saved:
             run it, review the diff, commit, push. Never touches
@@ -502,16 +506,18 @@ SAFETY
   backup refuses to copy any file matching SECRET_PATTERNS (this repo
   is public); check also fails if a tracked repo file matches.
 
-TRACKED FILES (this OS)
+TRACKED FILES (this machine's profile)
 EOF
-  for m in "${MAPPINGS[@]}"; do
-    printf '  %-28s <-> ~/%s\n' "${m%%:*}" "${m#*:}"
+  if [[ -f "$PROFILE_FILE" ]]; then load_profile; else echo "  (no profile set)"; fi
+  for m in "${MAPPINGS[@]+"${MAPPINGS[@]}"}"; do
+    printf '  %-58s <-> ~/%s\n' "${m%%:*}" "${m#*:}"
   done
   cat <<'EOF'
 
 TYPICAL FLOWS
   Changed a dotfile:        ./sync.sh backup   then review, commit, push
-  Fresh Mac:                git clone <repo>, ./sync.sh restore, follow the checklist
+  Fresh machine:            git clone <repo>, ./sync.sh profile <name>,
+                            ./sync.sh restore, follow the checklist
   Peace of mind:            ./sync.sh check
 
 NOT COVERED: SSH keys/credentials, macOS system settings, app sign-ins,
@@ -520,12 +526,13 @@ EOF
 }
 
 case "${1:-}" in
-  backup)       backup ;;
-  restore)      restore ;;
-  check)        check ;;
-  scan)         scan ;;
+  profile)      set_profile "${2:-}" ;;
+  backup)       load_profile; backup ;;
+  restore)      load_profile; restore ;;
+  check)        load_profile; check ;;
+  scan)         load_profile; scan ;;
   undo)         undo "${2:-}" ;;
-  cron)         cron_run ;;
+  cron)         load_profile; cron_run ;;
   help|-h|--help) help ;;
-  *) echo "usage: $0 {backup|restore|check|scan|undo|cron|help}   (see './sync.sh help')" >&2; exit 1 ;;
+  *) echo "usage: $0 {profile|backup|restore|check|scan|undo|cron|help}   (see './sync.sh help')" >&2; exit 1 ;;
 esac

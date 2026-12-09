@@ -1,0 +1,20 @@
+============================================================
+ Configs placed (linux-personal). Manual follow-ups:
+============================================================
+ 1. Git identity — create ~/.config/git/local (never tracked):
+      [user]
+          name = Zachary Gallagher
+          email = <personal email>
+ 2. Install packages: Homebrew on Linux (/home/linuxbrew) plus
+    starship, zoxide, fzf, eza, bat, thefuck, antidote, neovim.
+    No Brewfile is tracked for this profile yet.
+ 3. SSH keys:
+      ssh-keygen -t ed25519
+    then add the .pub to GitHub; accept host fingerprints on
+    first pull.
+ 4. Node: install nvm, then `nvm install --lts`.
+ 5. Neovim: open nvim once so lazy.nvim installs plugins.
+ 6. zsh now lives in ~/.config/zsh (~/.zshenv sets ZDOTDIR).
+    Remove any old ~/.zshrc once the new one works.
+ 7. Open a new terminal so the new config loads.
+============================================================
