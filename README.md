@@ -47,6 +47,11 @@ Each machine records its profile in `~/.config/configfiles/profile`.
 
 3. Do the follow-ups it prints (from `profiles/<name>/checklist.txt`).
 
+4. Run `direnv allow` in the repo. `.envrc` pins git and gh here to the
+   personal GitHub account (key `~/.ssh/id_ed25519`, identity from
+   `~/.config/git/local`, gh user ZTGallagher), so other repos' accounts
+   and keys can't leak in.
+
 ## Day to day
 
 - `./sync.sh backup` — copy this machine's live configs into the repo; then
