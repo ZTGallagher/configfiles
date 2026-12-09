@@ -86,6 +86,7 @@ UNTRACKED_OK=(
   devbox    # devbox global state
   thefuck   # auto-generated settings
   configfiles  # this script's own per-machine profile choice
+  cagent    # only a generated user id
 )
 
 # Secret detection. backup REFUSES to copy a home file matching any of

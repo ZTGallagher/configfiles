@@ -7,10 +7,8 @@
           email = <personal email>
  2. SSH keys — generate or copy back your personal key(s):
       ssh-keygen -t ed25519
-    and add the .pub to GitHub. ~/.ssh/config's 'gitpersonal'
-    host expects ~/.ssh/id_ed25519_personal; point it at the
-    right key or drop it if unused. Accept host fingerprints on
-    first pull.
+    and add the .pub to GitHub (as ~/.ssh/id_ed25519: the repo's
+    .envrc pins that key). Accept host fingerprints on first pull.
  3. Hostname (optional):
       sudo scutil --set ComputerName  "<name>"
       sudo scutil --set HostName      "<name>"
