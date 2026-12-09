@@ -1,10 +1,9 @@
 # Taps
 tap "charmbracelet/tap"
-tap "hashicorp/tap"
 tap "infisical/get-cli"
 
 # Infra utils
-brew "kubectl"
+brew "kubernetes-cli"
 brew "opentofu"
 brew "awscli"
 brew "k9s"

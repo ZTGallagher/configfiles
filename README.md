@@ -37,7 +37,7 @@ Each machine records its profile in `~/.config/configfiles/profile`.
    ```
 
 2. Pick the profile, then restore (on macOS this also installs Homebrew,
-   runs `brew bundle`, devbox, nvm):
+   trusts the Brewfile's taps, runs `brew bundle`, devbox, nvm):
 
    ```sh
    cd ~/code/configfiles
@@ -62,13 +62,13 @@ Each machine records its profile in `~/.config/configfiles/profile`.
 - `./sync.sh check` — verify live files match the repo, everything is pushed,
   required tools exist, no tracked file contains a secret, and zsh starts
   clean. If it says ALL GOOD, a restore reproduces this machine.
-- `./sync.sh scan` — list untracked ~/.config entries and brew packages
-  missing from the profile's Brewfile.
+- `./sync.sh scan` — list untracked ~/.config entries and brew packages you
+  installed that the profile's Brewfile doesn't list (`backup` shows these too).
 - `./sync.sh undo` — roll back the last restore (snapshots are kept in
   `~/.config-backup-<timestamp>/`; `undo list` shows them).
 - To track a new file: put a copy under `common/home/` or
   `profiles/<name>/home/` at its path relative to `$HOME`.
-- Optional drift watch — add to `crontab -e`:
+- Weekly drift watch (on for mac-personal) — `crontab -e`:
 
   ```
   0 10 * * 1  $HOME/code/configfiles/sync.sh cron

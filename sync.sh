@@ -114,9 +114,46 @@ has_secret() {  # $1 = file; prints matching pattern and returns 0 on hit
   return 1
 }
 
+# Print brew packages you installed (on request) that the Brewfile doesn't
+# list. Compares names directly, so an untrusted tap or a broken formula
+# can't make it silently report "ok". Counts into SCAN_WARNINGS / SCAN_FAILS.
+brew_drift() {
+  echo "==> Installed brew packages not in the Brewfile"
+  if [[ ! -f "$BREWFILE" ]]; then
+    echo "    [ok]    no Brewfile in this profile"
+    return 0
+  fi
+  local listed formulae="" casks="" name drift=0
+  # Names the Brewfile lists, without any tap prefix.
+  listed="$(grep -oE '^[[:space:]]*(brew|cask)[[:space:]]+"[^"]+"' "$BREWFILE" \
+    | sed -E 's/.*"(.*)"/\1/; s#.*/##' | sort -u)"
+  if ! formulae="$(brew leaves --installed-on-request 2>&1)" \
+     || ! casks="$(brew list --cask -1 2>&1)"; then
+    echo "    [FAIL]  brew errored while listing installed packages:"
+    printf '%s\n%s\n' "$formulae" "$casks" | sed 's/^/            /'
+    SCAN_FAILS=$((SCAN_FAILS+1))
+    return 0
+  fi
+  while IFS= read -r name; do
+    [[ -z "$name" ]] && continue
+    if ! grep -qxF "${name##*/}" <<< "$listed"; then
+      echo "    [WARN]  $name installed but not in the Brewfile"
+      drift=$((drift+1))
+    fi
+  done < <(printf '%s\n%s\n' "$formulae" "$casks")
+  if [[ $drift -eq 0 ]]; then
+    echo "    [ok]    everything you installed is in the Brewfile"
+  else
+    echo "    For each: add it to profiles/$ACTIVE_PROFILE/Brewfile, or 'brew uninstall' it."
+    SCAN_WARNINGS=$((SCAN_WARNINGS+drift))
+  fi
+}
+
 SCAN_WARNINGS=0
+SCAN_FAILS=0
 scan() {
   SCAN_WARNINGS=0
+  SCAN_FAILS=0
   tracked=()
   for m in "${MAPPINGS[@]}"; do
     h="${m#*:}"
@@ -145,18 +182,7 @@ scan() {
   fi
 
   if [[ "$OS" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
-    echo "==> Installed brew packages not in brewfile"
-    pkg_drift="$(brew bundle cleanup --file="$BREWFILE" 2>/dev/null \
-      | awk '/^Would uninstall (formulae|casks):/{f=1;next} /^Would/{f=0} f' || true)"
-    if [[ -z "$pkg_drift" ]]; then
-      echo "    [ok]    everything installed is in the brewfile"
-    else
-      while IFS= read -r pkg; do
-        echo "    [WARN]  $pkg installed but not in brewfile"
-        SCAN_WARNINGS=$((SCAN_WARNINGS+1))
-      done <<< "$pkg_drift"
-      echo "    For each: add it to profiles/$ACTIVE_PROFILE/Brewfile, or 'brew uninstall' it."
-    fi
+    brew_drift
   fi
 }
 
@@ -180,6 +206,11 @@ backup() {
       echo "    UPDATED ~/${m#*:} -> ${m%%:*}"
     fi
   done
+  echo
+  if [[ "$OS" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
+    echo
+    brew_drift
+  fi
   echo
   echo "==> Repo status — review, then commit and push:"
   git -C "$REPO_DIR" status --short
@@ -227,6 +258,21 @@ print_checklist() {
   fi
 }
 
+# Homebrew refuses third-party taps until they're trusted. Listing a tap in
+# this repo's Brewfile is the decision to trust it, so tap + trust exactly
+# those (never anything else) before 'brew bundle' loads their formulae.
+trust_brewfile_taps() {
+  [[ -f "$BREWFILE" ]] || return 0
+  local tap
+  while IFS= read -r tap; do
+    echo "==> Trusting tap $tap (listed in the Brewfile)"
+    brew tap "$tap" >/dev/null || { echo "WARNING: could not tap $tap"; continue; }
+    if brew trust --help >/dev/null 2>&1; then
+      brew trust "$tap" || echo "WARNING: could not trust $tap"
+    fi
+  done < <(grep -oE '^[[:space:]]*tap[[:space:]]+"[^"]+"' "$BREWFILE" | sed -E 's/.*"(.*)"/\1/')
+}
+
 restore_darwin() {
   # Homebrew
   if ! command -v brew >/dev/null 2>&1; then
@@ -236,6 +282,8 @@ restore_darwin() {
   [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
 
   place_files
+
+  trust_brewfile_taps
 
   echo "==> brew bundle"
   if [[ -f "$BREWFILE" ]] && ! brew bundle --file="$BREWFILE"; then
@@ -360,13 +408,14 @@ check() {
   fi
 
   scan
+  fails=$((fails+SCAN_FAILS))
 
   echo
   if [[ $fails -eq 0 && $drift -eq 0 ]]; then
     if [[ $SCAN_WARNINGS -eq 0 ]]; then
       echo "ALL GOOD — repo matches this machine and the environment is healthy."
     else
-      echo "ALL GOOD — but $SCAN_WARNINGS untracked ~/.config entr(y/ies) to triage, see [WARN] above."
+      echo "ALL GOOD — but $SCAN_WARNINGS item(s) not tracked yet (config or package), see [WARN] above."
     fi
   else
     echo "RESULT: $fails failure(s), $drift drift item(s), $SCAN_WARNINGS untracked warning(s) — see above."
@@ -435,11 +484,13 @@ cron_run() {
   if [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
   log="$HOME/.local/state/configfiles-check.log"
   mkdir -p "$(dirname "$log")"
-  if out="$(check 2>&1)"; then
+  # Warnings count too: a new package or config left out of the repo is
+  # exactly what this is meant to catch.
+  if out="$(check 2>&1)" && ! grep -q "\[WARN\]" <<< "$out"; then
     echo "$(date '+%F %T') OK" >> "$log"
   else
     {
-      echo "$(date '+%F %T') DRIFT/FAIL"
+      echo "$(date '+%F %T') DRIFT/FAIL/WARN"
       printf '%s\n' "$out"
     } >> "$log"
     if command -v osascript >/dev/null 2>&1; then
@@ -472,7 +523,8 @@ COMMANDS
   restore   Set up this machine FROM the repo. Places every tracked
             config where it belongs (anything it overwrites is saved
             to ~/.config-backup-<timestamp>/). On macOS it also:
-            installs Homebrew if missing, runs 'brew bundle', and
+            installs Homebrew if missing, trusts the taps the Brewfile
+            lists, runs 'brew bundle', and
             installs devbox and nvm if missing. Ends by printing the
             manual follow-ups (SSH keys, hostname, Karabiner
             permissions, cloud auth, ...). Safe to re-run.
